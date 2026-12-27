@@ -21,8 +21,8 @@ is a standalone Android application.
 ## What you can do
 
 - **Live** shows configurable dials, a list, warnings and CSV logging.
-- **Fun** and **Live tuning** detect **firmware 0.6** and stay compatible with `0.5`, `0.4`,
-  `0.3 (v11.0)`, `v10.5` and `v10.4`. With the three-slot map switch of firmware `0.5` and `0.6`, the
+- **Fun** and **Live tuning** detect **firmware 0.6.1** and stay compatible with `0.6`, `0.5`, `0.4`,
+  `0.3 (v11.0)`, `v10.5` and `v10.4`. With the three-slot map switch of firmware `0.5` and later, the
   app follows the active slot. From firmware `0.4` on, the 1,264-byte RAM pool and multi-size sparse
   VE zones (80, 144, 208 or 272 bytes for up to 2, 4, 6 or 8 edited 4x4 squares) allow up to 5–8
   zoned VE tables live at once, promoting to a full 512-byte copy only when more than 8 squares
