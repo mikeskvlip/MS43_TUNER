@@ -85,13 +85,34 @@ public static class OverlayCatalogue
     /// <summary>Firmware 0.6 (LTOV 11.2, 198 catalogue entries): firmware 0.4/0.5 plus 15 additional live-tunable tables.</summary>
     public static IReadOnlyList<OverlayMap> MapsFw06 { get; } = Array.AsReadOnly(MapsFw04.Concat(ExtraMapsFw06).ToArray());
 
-    // Status has no minor byte: the header's layout distinguishes firmware 0.6 (V112), 0.4/0.5 (V111) and 0.3 (V11.0).
+    /// <summary>
+    /// Firmware 0.6.1 (LTOV 11.3, 202 catalogue entries): firmware 0.6 plus the four full-load VANOS curves (IDs
+    /// 198..201), which the ECU follows above the load in <c>id_maf_fl_ivvt__n</c>.
+    /// </summary>
+    public static IReadOnlyList<OverlayMap> MapsFw061 { get; } = Array.AsReadOnly(MapsFw06.Concat(
+    [
+        new OverlayMap(198, "ip_cam_sp_ron98_in_fl__n", "VANOS", 0x7635C, 16, false),
+        new OverlayMap(199, "ip_cam_sp_ron98_ex_fl__n", "VANOS", 0x76268, 16, false),
+        new OverlayMap(200, "ip_cam_sp_e85_in_fl__n", "VANOS", 0x76174, 16, false),
+        new OverlayMap(201, "ip_cam_sp_e85_ex_fl__n", "VANOS", 0x76080, 16, false),
+    ]).ToArray());
+
+    /// <summary>The catalogue of a V11 overlay by its minor: firmware 0.3, 0.4/0.5, 0.6 and 0.6.1; null for any other.</summary>
+    private static IReadOnlyList<OverlayMap>? ForV11(int minor) => minor switch
+    {
+        0 => MapsV11,
+        1 => MapsFw04,
+        2 => MapsFw06,
+        3 => MapsFw061,
+        _ => null,
+    };
+
+    // Status has no minor byte, so the V11 minor comes from the layout the header chose.
     // Both V10 layouts have the same IDs and lengths.
     internal static IReadOnlyList<OverlayMap> ForAllocation(int version, OverlayLayout? layout = null) => version switch
     {
         OverlayProtocol.Version => Maps,
-        OverlayProtocol.VeVersion => layout == OverlayLayout.V112 ? MapsFw06
-            : layout == OverlayLayout.V111 ? MapsFw04 : MapsV11,
+        OverlayProtocol.VeVersion when ForV11(layout?.Minor ?? 0) is { } maps => maps,
         _ => throw new InvalidDataException("Unknown live allocation layout."),
     };
 
@@ -100,9 +121,7 @@ public static class OverlayCatalogue
 
     /// <summary>The catalogue of the overlay in <paramref name="header"/>; V10.4's without one.</summary>
     public static IReadOnlyList<OverlayMap> For(OverlayHeader? header) =>
-        header is { Version: OverlayProtocol.VeVersion, Minor: 2 } ? MapsFw06
-        : header is { Version: OverlayProtocol.VeVersion, Minor: 1 } ? MapsFw04
-        : header is { Version: OverlayProtocol.VeVersion, Minor: 0 } ? MapsV11 : For(header?.Minor ?? 4);
+        header is { Version: OverlayProtocol.VeVersion } && ForV11(header.Minor) is { } maps ? maps : For(header?.Minor ?? 4);
 
     private static IReadOnlyList<OverlayMap> LoadCatalogue()
     {

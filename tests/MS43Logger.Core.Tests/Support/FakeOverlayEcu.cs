@@ -29,40 +29,38 @@ internal sealed class FakeOverlayEcu(byte[] flash, IReadOnlyList<OverlayMap>? ca
         return new FakeOverlayEcu(image, OverlayCatalogue.MapsFw06) { HeaderVersion = 11, Minor = 2, Layout = OverlayLayout.V112 };
     }
 
-    /// <summary>Firmware 0.5 with three-slot map switch (<c>H4SW</c> layout 1, 183 tables).</summary>
-    public static FakeOverlayEcu MapSwitch(byte[] image, MapSwitchMode mode = MapSwitchMode.Live, int initialSlot = 1)
+    /// <summary>Firmware 0.6.1 single-slot (LTOV 11.3): firmware 0.6 plus the four full-load VANOS curves, 202 tables.</summary>
+    public static FakeOverlayEcu V113(byte[] image)
     {
-        OverlayMapSwitch.ValidateSlot(initialSlot);
         OverlayV104Settings.Defaults.CopyTo(image, OverlayCatalogue.CalibrationDefaults);
-        var marker = OverlayMapSwitch.Marker(mode);
-        marker.CopyTo(image, OverlayMapSwitch.ProgramMarkerFileOffset);
-        marker.CopyTo(image, OverlayMapSwitch.CalibrationMarkerAddress);
-        var ecu = new FakeOverlayEcu(image, OverlayCatalogue.MapsFw04)
-        {
-            HeaderVersion = 11,
-            Minor = 1,
-            Layout = OverlayLayout.V111,
-            HeaderCodeStart = 0xB55C,
-            SwitchMode = mode,
-            SlotWord = OverlayMapSwitch.EncodeSlot(initialSlot),
-        };
-        ecu.ReloadLimiterForSlot();
-        return ecu;
+        return new FakeOverlayEcu(image, OverlayCatalogue.MapsFw061) { HeaderVersion = 11, Minor = 3, Layout = OverlayLayout.V113 };
     }
 
+    /// <summary>Firmware 0.5 with three-slot map switch (<c>H4SW</c> layout 1, 183 tables).</summary>
+    public static FakeOverlayEcu MapSwitch(byte[] image, MapSwitchMode mode = MapSwitchMode.Live, int initialSlot = 1) =>
+        WithMapSwitch(image, mode, initialSlot, OverlayCatalogue.MapsFw04, 1, OverlayLayout.V111);
+
     /// <summary>Firmware 0.6 with three-slot map switch (<c>H4SW</c> layout 1, 198 tables including switched IDs 183 and 185).</summary>
-    public static FakeOverlayEcu MapSwitchFw06(byte[] image, MapSwitchMode mode = MapSwitchMode.Live, int initialSlot = 1)
+    public static FakeOverlayEcu MapSwitchFw06(byte[] image, MapSwitchMode mode = MapSwitchMode.Live, int initialSlot = 1) =>
+        WithMapSwitch(image, mode, initialSlot, OverlayCatalogue.MapsFw06, 2, OverlayLayout.V112);
+
+    /// <summary>Firmware 0.6.1 with three-slot map switch (<c>H4SW</c> layout 1, 202 tables, the full-load VANOS curves shared).</summary>
+    public static FakeOverlayEcu MapSwitchFw061(byte[] image, MapSwitchMode mode = MapSwitchMode.Live, int initialSlot = 1) =>
+        WithMapSwitch(image, mode, initialSlot, OverlayCatalogue.MapsFw061, 3, OverlayLayout.V113);
+
+    private static FakeOverlayEcu WithMapSwitch(byte[] image, MapSwitchMode mode, int initialSlot, IReadOnlyList<OverlayMap> maps, int minor,
+        OverlayLayout layout)
     {
         OverlayMapSwitch.ValidateSlot(initialSlot);
         OverlayV104Settings.Defaults.CopyTo(image, OverlayCatalogue.CalibrationDefaults);
         var marker = OverlayMapSwitch.Marker(mode);
         marker.CopyTo(image, OverlayMapSwitch.ProgramMarkerFileOffset);
         marker.CopyTo(image, OverlayMapSwitch.CalibrationMarkerAddress);
-        var ecu = new FakeOverlayEcu(image, OverlayCatalogue.MapsFw06)
+        var ecu = new FakeOverlayEcu(image, maps)
         {
             HeaderVersion = 11,
-            Minor = 2,
-            Layout = OverlayLayout.V112,
+            Minor = minor,
+            Layout = layout,
             HeaderCodeStart = 0xB55C,
             SwitchMode = mode,
             SlotWord = OverlayMapSwitch.EncodeSlot(initialSlot),

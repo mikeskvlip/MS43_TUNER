@@ -153,6 +153,39 @@ public sealed class MapSwitchMobileTests : IDisposable
         Assert.Equal("Shared", maps.SlotScopeText(197));
     }
 
+    /// <summary>Firmware 0.6.1: the four full-load VANOS curves are listed with the other VANOS maps, edited and sent like them.</summary>
+    [Fact]
+    public async Task Firmware061_ListsAndSendsTheFullLoadVanosCurves()
+    {
+        var image = FakeOverlayEcu.MapSwitchImage(MapSwitchMode.Live, distinctBanks: true);
+        for (var i = 0; i < 16; i++) image[0x7635C + i] = (byte)(140 + i);
+        var ecu = FakeOverlayEcu.MapSwitchFw061(image, MapSwitchMode.Live, initialSlot: 2);
+        var fun = new FunController(Xdf.Value);
+        var maps = new LiveMapsController(fun);
+
+        await fun.AttachAsync(ecu);
+
+        Assert.True(fun.IsLive, fun.ReadOnlyReason);
+        Assert.Equal("firmware 0.6.1", fun.OverlayLabel);
+        Assert.Contains("Firmware 0.6.1 found · Slot 2", fun.LinkText, StringComparison.Ordinal);
+        string[] names = ["ip_cam_sp_ron98_in_fl__n", "ip_cam_sp_ron98_ex_fl__n", "ip_cam_sp_e85_in_fl__n", "ip_cam_sp_e85_ex_fl__n"];
+        Assert.Equal(names, maps.Entries.Where(entry => entry.Index >= 198).Select(entry => entry.Title));
+        foreach (var entry in maps.Entries.Where(entry => entry.Index >= 198))
+        {
+            Assert.Equal(("VANOS", "Vanos", 16, 1), (entry.Group, entry.Category, entry.Rows, entry.Cols));
+            Assert.Equal("Shared", maps.SlotScopeText(entry.Index));
+        }
+
+        await maps.SelectAsync(198);
+        Assert.Equal(112.5, maps.Values!.Physical[0, 0], 6);          // raw 140: 0.375 x 140 + 60 °CRK
+        Assert.True(maps.Step(new CellRange(15, 0, 15, 0), -4));
+        Assert.True(await maps.SendAsync(), maps.Problem);
+        Assert.True(maps.IsOn(198));
+        Assert.Equal(151, ecu.Copies[fun.Status!.Tables[198].Offset + 15]);
+        Assert.True(await maps.RevertAllAsync(), maps.Problem);
+        Assert.False(maps.IsOn(198));
+    }
+
     private static void PrepareChecksumsAndTags(byte[] image)
     {
         // Calibration end tag (0x7FFF0..0x7FFFF).

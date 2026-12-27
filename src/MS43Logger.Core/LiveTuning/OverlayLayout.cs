@@ -6,8 +6,9 @@ namespace MS43Logger.Core.LiveTuning;
 /// offset / <see cref="OffsetUnit"/> in one byte.
 /// </summary>
 /// <param name="PoolAEnd">Where allocations in pool A end; the raw storage ends at <paramref name="PoolAStorageEnd"/>.</param>
+/// <param name="Minor">The V11 minor whose table list goes with this layout: two firmwares can share the rest.</param>
 public sealed record OverlayLayout(int PoolAAddress, int PoolAEnd, int PoolAStorageEnd, int PoolBStart, int OffsetUnit, int Budget,
-    int LookupBytes = OverlayMemory.LookupBytes)
+    int LookupBytes = OverlayMemory.LookupBytes, int Minor = 0)
 {
     /// <summary>V5 to V11.0: pool A at 041D00, allocations up to logical 668, starts as offset/4.</summary>
     public static readonly OverlayLayout Standard = new(0x41D00, OverlayMemory.PoolAEnd, OverlayMemory.PoolBStart,
@@ -15,12 +16,15 @@ public sealed record OverlayLayout(int PoolAAddress, int PoolAEnd, int PoolAStor
 
     /// <summary>V11.1: one 1036-byte block at 041B90 (the 8 KiB unit's unused second-CAN RAM joined to it), B behind it
     /// at logical 1040, starts as offset/8, and a 24-byte lookup index for 183 tables.</summary>
-    public static readonly OverlayLayout V111 = new(0x41B90, 1036, 1036, 1040, 8, 1264, 24);
+    public static readonly OverlayLayout V111 = new(0x41B90, 1036, 1036, 1040, 8, 1264, 24, Minor: 1);
 
     /// <summary>V11.2 (firmware 0.6): V11.1's 1,264-byte pools with a 28-byte lookup index for 198 tables.</summary>
-    public static readonly OverlayLayout V112 = new(0x41B90, 1036, 1036, 1040, 8, 1264, 28);
+    public static readonly OverlayLayout V112 = new(0x41B90, 1036, 1036, 1040, 8, 1264, 28, Minor: 2);
 
-    /// <summary>Whether this layout supports 4-tier sparse VE zones (V11.1 and V11.2).</summary>
+    /// <summary>V11.3 (firmware 0.6.1): V11.2's RAM and lookup index, with 202 tables.</summary>
+    public static readonly OverlayLayout V113 = V112 with { Minor = 3 };
+
+    /// <summary>Whether this layout supports 4-tier sparse VE zones (V11.1 and later).</summary>
     public bool HasZones => PoolAEnd >= 1036;
 
     /// <summary>The logical end of pool B.</summary>
@@ -37,6 +41,7 @@ public sealed record OverlayLayout(int PoolAAddress, int PoolAEnd, int PoolAStor
 
     public static OverlayLayout For(OverlayHeader? header) => header switch
     {
+        { Version: OverlayProtocol.VeVersion, Minor: 3 } => V113,
         { Version: OverlayProtocol.VeVersion, Minor: 2 } => V112,
         { Version: OverlayProtocol.VeVersion, Minor: 1 } => V111,
         _ => Standard,

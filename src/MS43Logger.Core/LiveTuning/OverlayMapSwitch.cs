@@ -32,9 +32,9 @@ public sealed record MapSwitchInfo(int Layout, MapSwitchMode Mode, int SlotAddre
 }
 
 /// <summary>
-/// Firmware 0.5 / 0.6 three-slot map-switch layout (<c>H4SW</c> layout 1, integrating HRT Performance R1.2): marker
-/// detection, active slot reading, per-slot flash address translation for the switched live tables (8 on 0.5, 10 on
-/// 0.6 including IDs 183 and 185), 3 switched settings groups and limiter hysteresis, and per-slot edit storage keys.
+/// Three-slot map-switch layout of firmware 0.5 and later (<c>H4SW</c> layout 1, integrating HRT Performance R1.2): marker
+/// detection, active slot reading, per-slot flash address translation for the switched live tables (8 on 0.5, 10 from
+/// 0.6 on, with IDs 183 and 185), 3 switched settings groups and limiter hysteresis, and per-slot edit storage keys.
 /// </summary>
 public static class OverlayMapSwitch
 {
@@ -92,7 +92,7 @@ public static class OverlayMapSwitch
 
     private static readonly Dictionary<int, (int Slot1, int Slot2, int Slot3, int Size)> SwitchedLiveTables = BuildLiveTableMap();
 
-    /// <summary>Canonical live catalogue indices of the switched tables (8 on firmware 0.5, 10 on firmware 0.6).</summary>
+    /// <summary>Canonical live catalogue indices of the switched tables (8 on firmware 0.5, 10 from firmware 0.6 on).</summary>
     public static IReadOnlyCollection<int> SwitchedTableIndices => SwitchedLiveTables.Keys;
 
     private static Dictionary<int, (int Slot1, int Slot2, int Slot3, int Size)> BuildLiveTableMap()
@@ -143,7 +143,7 @@ public static class OverlayMapSwitch
         ArgumentNullException.ThrowIfNull(line);
         ArgumentNullException.ThrowIfNull(header);
         problem = null;
-        if (header is not { Version: OverlayProtocol.VeVersion, Minor: 1 or 2 } || header.CodeStart < 0xB55C) return null;
+        if (header is not { Version: OverlayProtocol.VeVersion, Minor: >= 1 } || header.CodeStart < 0xB55C) return null;
 
         var program = line.Read(ProgramMarkerAddress, 8);
         if (!HasSignature(program)) return null;

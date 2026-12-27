@@ -315,4 +315,35 @@ public sealed class OverlayMapSwitchTests
         Assert.Equal(image[OverlayMapSwitch.TableAddress(183, 3)!.Value], session.Detection!.Flash[183][0]);
         Assert.Equal(image[OverlayMapSwitch.TableAddress(185, 3)!.Value], session.Detection.Flash[185][0]);
     }
+
+    /// <summary>Firmware 0.6.1's full-load VANOS curves belong to all three slots, as the part-load maps do.</summary>
+    [Fact]
+    public async Task Firmware061WithMapSwitch_SharesTheFullLoadVanosCurvesBetweenSlots()
+    {
+        var image = FakeOverlayEcu.MapSwitchImage(MapSwitchMode.Live, distinctBanks: true);
+        for (var i = 0; i < 16; i++) image[0x7635C + i] = (byte)(140 + i);
+        var ecu = FakeOverlayEcu.MapSwitchFw061(image, MapSwitchMode.Live, initialSlot: 2);
+        var session = new LiveTuningSession(ecu);
+
+        var detection = await session.StartAsync();
+        Assert.Null(detection.Problem);
+        Assert.Equal("firmware 0.6.1", detection.Header!.Name);
+        Assert.Equal(202, detection.Catalogue!.Count);
+        Assert.Equal(MapSwitchMode.Live, detection.MapSwitch?.Mode);
+        Assert.Equal(2, detection.ActiveSlot);
+        Assert.Equal(image[OverlayMapSwitch.TableAddress(183, 2)!.Value], detection.Flash[183][0]);
+
+        for (var id = 198; id <= 201; id++) Assert.False(OverlayMapSwitch.IsSwitched(id));
+        Assert.Equal(image.AsSpan(0x7635C, 16).ToArray(), detection.Flash[198]);
+        var edited = (byte[])detection.Flash[198].Clone();
+        edited[7] += 8;
+        Assert.Null((await session.SendAsync(198, edited)).Refused);
+        Assert.Equal(OverlayState.On, session.Last!.Tables[198].State);
+        Assert.Null(await session.RevertAsync());
+
+        Assert.True(ecu.SwitchSlotOnCar(3));
+        await session.TickAsync();
+        Assert.Equal(3, session.ActiveSlot);
+        Assert.Equal(image.AsSpan(0x7635C, 16).ToArray(), session.Detection!.Flash[198]);
+    }
 }

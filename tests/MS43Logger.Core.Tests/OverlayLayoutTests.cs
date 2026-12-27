@@ -7,8 +7,7 @@ public sealed class OverlayLayoutTests
 {
     static OverlayStatus Status(OverlayLayout layout, params (int Id, int Offset)[] loaded)
     {
-        var maps = layout == OverlayLayout.V112 ? OverlayCatalogue.MapsFw06
-            : layout == OverlayLayout.V111 ? OverlayCatalogue.MapsFw04 : OverlayCatalogue.MapsV11;
+        var maps = OverlayCatalogue.For(new OverlayHeader(OverlayProtocol.VeVersion, 0, 0, 0, 0, layout.Minor));
         var tables = maps.Select(_ => new OverlayEntry(OverlayState.Free, 0, 0)).ToArray();
         var slot = 0;
         foreach (var (id, offset) in loaded) tables[id] = new OverlayEntry(OverlayState.On, offset, 1, slot++);
@@ -35,6 +34,35 @@ public sealed class OverlayLayoutTests
         Assert.Equal(0xDC, OverlayProtocol.MagicLow(new OverlayHeader(11, 0, 0, 0, 0, 1)));
         Assert.Equal(0xDB, OverlayProtocol.MagicLow(new OverlayHeader(11, 0, 0, 0, 0, 0)));
     }
+
+    /// <summary>
+    /// Firmware 0.6.1 keeps 0.6's RAM and lookup index: only the table list tells them apart. Taken for each other, the
+    /// app would refuse the four full-load VANOS curves on 0.6.1, or send them to a 0.6 that does not have them.
+    /// </summary>
+    [Fact]
+    public void Firmware061HasTheRamOfFirmware06AndItsOwnTables()
+    {
+        var header = new OverlayHeader(11, 0xB554, 0xE136, 0xFE60, 202, 3);
+        Assert.True(OverlayProtocol.IsCurrent(header));
+        Assert.Equal(0xDE, OverlayProtocol.MagicLow(header));
+        Assert.Equal(OverlayLayout.V113, OverlayLayout.For(header));
+        Assert.Equal(OverlayLayout.V112 with { Minor = 3 }, OverlayLayout.V113);
+        Assert.NotEqual(OverlayLayout.V112, OverlayLayout.V113);
+        Assert.True(OverlayLayout.V113.HasZones);
+        for (var id = 198; id <= 201; id++)
+        {
+            Assert.NotNull(OverlayMemory.Place(id, Status(OverlayLayout.V113)));
+            Assert.Throws<ArgumentException>(() => OverlayMemory.Place(id, Status(OverlayLayout.V112)));
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 151)]
+    [InlineData(1, 183)]
+    [InlineData(2, 198)]
+    [InlineData(3, 202)]
+    public void EachV11MinorHasItsOwnTableCount(int minor, int tables) =>
+        Assert.Equal(tables, OverlayCatalogue.For(new OverlayHeader(11, 0xB554, 0xE136, 0xFE60, tables, minor)).Count);
 
     [Theory]
     [InlineData(0, 0x41B90)]

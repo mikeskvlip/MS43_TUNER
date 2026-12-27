@@ -240,4 +240,40 @@ public sealed class LiveTuningMapSwitchTests : IDisposable
         Assert.Equal(slot1Before, tune.Document.Image.Bytes.Slice(slot1Addr, 12).ToArray());
         Assert.NotEqual(slot2Before, tune.Document.Image.Bytes.Slice(slot2Addr, 12).ToArray());
     }
+
+    /// <summary>
+    /// Firmware 0.6.1's full-load VANOS curves are shared: sent live from any slot, Copy to Tune writes them at their one
+    /// place in the bin and nowhere else.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Firmware061_SendsAFullLoadVanosCurveAndCopiesItToTheBin()
+    {
+        var bytes = MakeSwitchBin(MapSwitchMode.Live, distinctBanks: true);
+        bytes[0x4B548] = 11;
+        bytes[0x4B549] = 3;
+        for (var i = 0; i < 16; i++) bytes[0x7635C + i] = (byte)(140 + i);
+        var binPath = WriteBin(_folder, "fw061-switch.bin", bytes);
+        var tune = new TuneViewModel(AppSettings.Load(_folder));
+        await tune.OpenAsync(binPath, BundledXdf);
+        var ecu = FakeOverlayEcu.MapSwitchFw061((byte[])bytes.Clone(), MapSwitchMode.Live, initialSlot: 2);
+        using var page = new LiveTuningViewModel(new MainWindowViewModel(ports: () => ["COM1"]), tune, new LiveEditStore(Path.Combine(_folder, "live-edits.json")));
+        await page.AttachLine(ecu);
+
+        Assert.Equal("firmware 0.6.1", page.OverlayLabel);
+        Assert.Contains("Firmware 0.6.1 found · Slot 2", page.LinkText, StringComparison.Ordinal);
+        Assert.Equal(202, page.Maps.Count);
+
+        var row = page.Maps[198];
+        page.Selected = row;
+        Assert.Contains("ip_cam_sp_ron98_in_fl__n", page.SelectedHeaderText, StringComparison.Ordinal);
+        Assert.Contains("Shared", page.SelectedHeaderText, StringComparison.Ordinal);
+        page.Editor!.Selection = new CellRange(3, 0, 3, 0);
+        Assert.True(page.Editor.Apply(new EditRequest(EditKind.Step, -4)), page.Editor.Message);
+        Assert.True(await page.SendAsync(row), page.Problem);
+        Assert.Null(await page.CopyToTuneAsync([row]));
+
+        var expected = (byte[])bytes.Clone();
+        expected[0x7635C + 3] -= 4;
+        Assert.Equal(expected, tune.Document!.Image.ToArray());
+    }
 }

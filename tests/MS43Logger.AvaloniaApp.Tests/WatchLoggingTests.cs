@@ -105,6 +105,9 @@ public sealed class WatchLoggingTests
     [AvaloniaFact] // firmware 0.4 (overlay 11.1): header ends DC C0
     public Task TheWatchLogsOnAFw04Ecu() => PolledWithTheWatch(11, 1);
 
+    [AvaloniaFact] // firmware 0.6.1 (overlay 11.3): header ends DE C0
+    public Task TheWatchLogsOnAFw061Ecu() => PolledWithTheWatch(11, 3);
+
     [AvaloniaFact] // an overlay this app does not know may log differently: it gets the stock poll
     public async Task AnUnknownLaterOverlayIsPolledExactlyAsToday()
     {

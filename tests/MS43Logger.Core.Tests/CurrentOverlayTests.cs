@@ -42,7 +42,7 @@ public sealed class CurrentOverlayTests
 
     public static TheoryData<int, int> OlderOverlays => new()
     {
-        { 2, 0 }, { 3, 0 }, { 4, 0 }, { 5, 0 }, { 6, 0 }, { 7, 0 }, { 8, 0 }, { 8, 5 }, { 9, 0 }, { 10, 0 }, { 10, 1 }, { 10, 2 }, { 10, 3 }, { 11, 3 }, { 12, 0 }, { 10, 6 },
+        { 2, 0 }, { 3, 0 }, { 4, 0 }, { 5, 0 }, { 6, 0 }, { 7, 0 }, { 8, 0 }, { 8, 5 }, { 9, 0 }, { 10, 0 }, { 10, 1 }, { 10, 2 }, { 10, 3 }, { 11, 4 }, { 12, 0 }, { 10, 6 },
     };
 
     /// <summary>
@@ -67,7 +67,7 @@ public sealed class CurrentOverlayTests
         var ecu = Ecu(); ecu.HeaderVersion = version; ecu.Minor = minor;
         var client = new OverlayClient(ecu); var detection = client.Detect();
         Assert.Contains($"overlay V{(minor == 0 ? version.ToString() : $"{version}.{minor}")}", detection.Problem);
-        Assert.Contains("firmware 0.6, 0.5, 0.4, 0.3, v10.5 or v10.4 only", detection.Problem);
+        Assert.Contains("firmware 0.6.1, 0.6, 0.5, 0.4, 0.3, v10.5 or v10.4 only", detection.Problem);
         Assert.Empty(detection.Flash);
         Assert.Null(detection.Catalogue);
         Assert.Throws<InvalidOperationException>(() => client.Status());
@@ -334,7 +334,8 @@ public sealed class CurrentOverlayTests
         image[0x4B548] = 11; Assert.True(OverlayProtocol.IsCurrent(image));
         image[0x4B549] = 1; Assert.True(OverlayProtocol.IsCurrent(image));            // V11.1 (0.4 / 0.5)
         image[0x4B549] = 2; Assert.True(OverlayProtocol.IsCurrent(image));            // V11.2 (0.6)
-        image[0x4B549] = 3; Assert.False(OverlayProtocol.IsCurrent(image));
+        image[0x4B549] = 3; Assert.True(OverlayProtocol.IsCurrent(image));            // V11.3 (0.6.1)
+        image[0x4B549] = 4; Assert.False(OverlayProtocol.IsCurrent(image));
     }
 
     [Fact]
@@ -351,11 +352,7 @@ public sealed class CurrentOverlayTests
         Assert.Equal(1264, client.Status().FreeBytes);
 
         // Verify all 15 newly added maps (183..197) match the bundled MS43X001 XDF (address, byte count, element width).
-        var xdfPath = Path.Combine(AppContext.BaseDirectory, "definitions", "Siemens_MS43_MS43X001_512K_v1.0.0.xdf");
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); !File.Exists(xdfPath) && dir is not null; dir = dir.Parent)
-            xdfPath = Path.Combine(dir.FullName, "definitions", "Siemens_MS43_MS43X001_512K_v1.0.0.xdf");
-        using var xdfStream = File.OpenRead(xdfPath);
-        var xdf = MS43Logger.Core.Tuning.XdfDefinition.Load(xdfStream, xdfPath);
+        var xdf = BundledXdf();
         for (var id = 183; id <= 197; id++)
         {
             var map = detection.Catalogue[id];
@@ -387,6 +384,61 @@ public sealed class CurrentOverlayTests
         var eightVes = client.Status();
         Assert.All(Enumerable.Range(143, 8), ve => Assert.True(eightVes.Tables[ve].ViaZone));
         Assert.Equal(1264 - 8 * 144 - 3 * 8 - 28, eightVes.FreeBytes);
+    }
+
+    private static MS43Logger.Core.Tuning.XdfDefinition BundledXdf()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "definitions", "Siemens_MS43_MS43X001_512K_v1.0.0.xdf");
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); !File.Exists(path) && dir is not null; dir = dir.Parent)
+            path = Path.Combine(dir.FullName, "definitions", "Siemens_MS43_MS43X001_512K_v1.0.0.xdf");
+        using var stream = File.OpenRead(path);
+        return MS43Logger.Core.Tuning.XdfDefinition.Load(stream, path);
+    }
+
+    /// <summary>Firmware 0.6.1: firmware 0.6's 198 maps, then the four full-load VANOS curves, live together and freed.</summary>
+    [Fact]
+    public void Fw061AddsTheFourFullLoadVanosCurvesToFirmware06()
+    {
+        var client = new OverlayClient(FakeOverlayEcu.V113(FakeOverlayEcu.CurrentImage()));
+        var detection = client.Detect();
+        Assert.Null(detection.Problem);
+        Assert.Equal("firmware 0.6.1", detection.Header!.Name);
+        Assert.Equal("Firmware 0.6.1", detection.Header.Title);
+        Assert.Equal(OverlayLayout.V113, client.Layout);
+        Assert.Equal(1264, client.Status().FreeBytes);
+        Assert.Equal(202, detection.Catalogue!.Count);
+        Assert.Equal(OverlayCatalogue.MapsFw06, detection.Catalogue.Take(198));
+
+        var xdf = BundledXdf();
+        (int Id, string Name, int Address)[] curves =
+        [
+            (198, "ip_cam_sp_ron98_in_fl__n", 0x7635C), (199, "ip_cam_sp_ron98_ex_fl__n", 0x76268),
+            (200, "ip_cam_sp_e85_in_fl__n", 0x76174), (201, "ip_cam_sp_e85_ex_fl__n", 0x76080),
+        ];
+        foreach (var (id, name, address) in curves)
+        {
+            var map = detection.Catalogue[id];
+            Assert.Equal((id, name, "VANOS", address, 16, 8, false), (map.Index, map.Key, map.Group, map.Address, map.Bytes, map.ElementBits, map.Reserved));
+            var table = Assert.Single(xdf.Tables, t => t.Z.Data.Address == address);
+            Assert.Equal(name, table.Title);
+            Assert.Equal((16, 8), (table.Z.Data.Count, table.Z.Data.ElementBits));
+        }
+
+        var sent = new Dictionary<int, byte[]>();
+        foreach (var (id, _, _) in curves)
+        {
+            sent[id] = detection.Flash[id].Select(b => (byte)(b + id - 190)).ToArray();
+            Assert.Equal(new SendResult(null, null), client.Send(id, sent[id], detection.Flash[id], client.Status()));
+        }
+        var status = client.Status();
+        Assert.Equal(1264 - 4 * 16, status.FreeBytes);
+        foreach (var (id, _, _) in curves)
+        {
+            Assert.Equal(OverlayState.On, status.Tables[id].State);
+            Assert.Equal(sent[id], client.ReadCopy(id, status.Tables[id]));
+        }
+        Assert.Null(client.Revert());
+        Assert.Equal(1264, client.Status().FreeBytes);
     }
 
     [Fact]
