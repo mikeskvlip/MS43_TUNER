@@ -3,6 +3,7 @@ using Android.Content;
 using Android.Content.PM;
 using Android.Graphics;
 using Android.Graphics.Drawables;
+using Android.Hardware.Usb;
 using Android.OS;
 
 [assembly: UsesPermission(Android.Manifest.Permission.ForegroundService)]
@@ -39,7 +40,7 @@ public sealed class LinkService : Service
         if (text == _text && badge == _badge && _posted && _running == foreground) return;
         (_text, _badge) = (text, badge);
         var manager = Manager(context);
-        if (foreground && !_running)
+        if (foreground && !_running && MayStart(context))
         {
             try
             {
@@ -61,6 +62,15 @@ public sealed class LinkService : Service
         manager.Notify(NotificationId, Build(context));
         _posted = true;
     }
+
+    /// <summary>
+    /// Android 14 and later run this kind of service only while a USB device the app may use is plugged in, and close an
+    /// app that starts it without one. The cable can be gone by the time the service is asked for: a plain notification
+    /// then shows the link, and the service starts once the cable is back.
+    /// </summary>
+    private static bool MayStart(Context context) =>
+        !OperatingSystem.IsAndroidVersionAtLeast(34)
+        || context.GetSystemService(Context.UsbService) is UsbManager usb && usb.DeviceList?.Values.Any(usb.HasPermission) == true;
 
     public static void Hide(Context context)
     {
