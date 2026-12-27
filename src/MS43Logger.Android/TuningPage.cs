@@ -38,7 +38,7 @@ internal sealed class TuningPage
     private readonly Switch _ab, _range;
     private readonly EditText _input;
     private readonly MapGridView _grid;
-    private bool _syncing, _busy, _axesAsked, _shown;
+    private bool _syncing, _busy, _axesAsked, _shown, _othersUnsent;
 
     public TuningPage(Activity activity, CarApp app)
     {
@@ -251,7 +251,7 @@ internal sealed class TuningPage
             _unsent.Text = waiting.Length == 0 ? string.Empty
                 : (waiting.Length == 1 ? "1 other map has" : $"{waiting.Length} other maps have") + " changes that are not in the ECU: "
                     + string.Join(", ", waiting.Take(3).Select(other => other.Title)) + (waiting.Length > 3 ? $" and {waiting.Length - 3} more" : string.Empty) + ".";
-            _unsentBanner.Visibility = waiting.Length > 0 && !_busy ? ViewStates.Visible : ViewStates.Gone;
+            _othersUnsent = waiting.Length > 0 && !_busy;
 
             var flash = ready ? _maps.FlashRaw : null;
             _grid.Show(ready ? values : null, flash, _maps.AxesRead);
@@ -300,6 +300,8 @@ internal sealed class TuningPage
         foreach (var part in _toolParts) part.Visibility = editing ? ViewStates.Visible : ViewStates.Gone;
         foreach (var part in _browseParts) part.Visibility = editing ? ViewStates.Gone : ViewStates.Visible;
         PlaceHistory(editing);
+        // On a phone the note about other maps steps aside while cells are edited: the map needs its height.
+        _unsentBanner.Visibility = _othersUnsent && (!editing || Ui.Wide(_activity)) ? ViewStates.Visible : ViewStates.Gone;
         var sendText = editing ? "Send" : "Send to the car";
         if (_send.Text != sendText) _send.Text = sendText;
         _chip.Enabled = !_busy;
