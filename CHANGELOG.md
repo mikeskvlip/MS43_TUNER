@@ -6,9 +6,25 @@ All notable changes to MS43 Tuner are recorded in this file. The format is based
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-28
+
+### Added
+
+- **Firmware 0.6.1 (202 catalogue entries)**: the four full-load VANOS curves can be tuned live, with the exact cell in use shown like on the other VANOS maps: `ip_cam_sp_ron98_in_fl__n` (198), `ip_cam_sp_ron98_ex_fl__n` (199), `ip_cam_sp_e85_in_fl__n` (200) and `ip_cam_sp_e85_ex_fl__n` (201). The three map-switch slots share them. They need firmware `0.6.1` in the ECU; firmware `0.6`, `0.5`, `0.4`, `0.3`, `v10.5` and `v10.4` keep working as before.
+
+### Changed
+
+- Android phones: the note about unsent changes on other maps steps aside while cells are edited in the Tuning tab, so the map stays in view.
+- Bumped Android APK version to `0.6.1` (`versionCode 27`).
+
 ### Removed
 
 - The note under Link in the Live tuning tab that said the overlay had not been validated on a real ECU.
+
+### Fixed
+
+- Android: tapping a cell or typing a value in the Tuning tab, or turning the phone there, could close the app. It happened when the map was left less than 56 dp high: a phone held sideways with a message above the map, or a small phone with the keyboard open. The arrow that points to the engine's position is now left out when there is no room for it.
+- Android 14 and later: the background service is no longer started when the cable is already gone, which makes Android close the app. A plain notification shows the link until the cable is back.
 
 ## [0.6.0] - 2026-12-24
 
@@ -171,7 +187,8 @@ The first release: logging, the Tune and Compare tabs, live tuning and the Fun t
 - The Definition and Port pickers in the header open again: only the header's background drags the window.
 - Clicking a row in the Tune rail or the Compare list no longer moves the list: the clicked row stays where it was while Recent grows or the list is rebuilt.
 
-[Unreleased]: https://github.com/raph559/MS43_TUNER/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/raph559/MS43_TUNER/compare/v0.6.1-rc.1...HEAD
+[0.6.1]: https://github.com/raph559/MS43_TUNER/compare/v0.6.0...v0.6.1-rc.1
 [0.6.0]: https://github.com/raph559/MS43_TUNER/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/raph559/MS43_TUNER/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/raph559/MS43_TUNER/compare/v0.3.0...v0.4.0
