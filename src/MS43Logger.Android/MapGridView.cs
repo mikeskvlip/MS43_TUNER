@@ -506,9 +506,8 @@ internal sealed class MapGridView : View
             canvas.DrawCircle(x, y, 5 * d, _fill);
         }
 
-        // Out of view: an arrowhead on the nearest edge of what is shown.
-        float inset = 12 * d, ex = Math.Clamp(x, _headW + inset, Width - inset), ey = Math.Clamp(y, _headH + inset, Height - inset);
-        if (ex == x && ey == y) return;
+        // Out of view: an arrowhead on the nearest edge of what is shown, when there is room for one.
+        if (MS43Logger.Mobile.EdgePointer.At(x, y, _headW, _headH, Width, Height, 12 * d) is not var (ex, ey)) return;
         var angle = Math.Atan2(y - ey, x - ex);
         float ux = (float)Math.Cos(angle), uy = (float)Math.Sin(angle);
         _mark.Reset();
