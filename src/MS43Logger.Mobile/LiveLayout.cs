@@ -48,8 +48,13 @@ public static class LiveChannels
         ["MAP"] = ("Manifold pressure", new(0, 120, 20, 10, 0)),
         ["AMP"] = ("Air pressure", new(80, 110, 10, 5, 1)),
         ["TQITQR"] = ("Torque", new(0, 300, 50, 25, 0)),
-        ["LAM1"] = ("Fuel trim, bank 1", new(-25, 25, 5, 2.5, 1)),
-        ["LAM2"] = ("Fuel trim, bank 2", new(-25, 25, 5, 2.5, 1)),
+        ["LAM1"] = ("Short trim, bank 1", new(-25, 25, 5, 2.5, 1)),
+        ["LAM2"] = ("Short trim, bank 2", new(-25, 25, 5, 2.5, 1)),
+        ["TIADFAC1"] = ("Long trim, bank 1", new(-25, 25, 5, 2.5, 1)),
+        ["TIADFAC2"] = ("Long trim, bank 2", new(-25, 25, 5, 2.5, 1)),
+        ["TIADADD1"] = ("Long trim add, bank 1", new(-1, 1, 0.5, 0.25, 2)),
+        ["TIADADD2"] = ("Long trim add, bank 2", new(-1, 1, 0.5, 0.25, 2)),
+        ["ACTIVEVE"] = ("Active VE table", new(0, 8, 1, 1, 0)),
         ["VS"] = ("Speed", new(0, 240, 20, 10, 0)),
         ["N"] = ("Engine speed", new(0, 7000, 1000, 500, 0)),
     };
@@ -168,8 +173,9 @@ public sealed record DialSpot(string Slot, int Col, int Row, int Span);
 /// dials "d1".."d8", the reading beside the gear slots, the rows "r1".."r30"), how many rows the list has, and the
 /// driver's own scale for any channel. The driver chooses, moves readings between places and adds or removes rows;
 /// it is all kept as one line of text ("template=four,rows=14,d1=TOIL,…,scale.TOIL=60;140"). Every place keeps its
-/// channel when the arrangement changes. The default leaves out what the car's own dash already shows (engine speed,
-/// road speed).
+/// channel when the arrangement changes. The default is the tuning overview: engine speed, manifold
+/// pressure and the AFR target on the dials, the active VE table beside the gear slots, then fuel trims, pedal,
+/// temperatures and knock correction in the list.
 /// </summary>
 public sealed class LiveLayout
 {
@@ -178,12 +184,12 @@ public sealed class LiveLayout
 
     public static IReadOnlyList<LiveTemplate> Templates { get; } =
     [
-        new("big", "1 large dial, 2 small", 3, 11),
-        new("four", "4 dials", 4, 11),
-        new("six", "6 dials", 6, 11),
+        new("big", "1 large dial, 2 small", 3, 10),
+        new("four", "4 dials", 4, 10),
+        new("six", "6 dials", 6, 10),
         new("eight", "8 dials, no list", 8, 0),
         new("list", "List only", 0, 22),
-        new(LiveLayout.Custom, "Your own sizes", 3, 11),
+        new(LiveLayout.Custom, "Your own sizes", 3, 10),
     ];
 
     /// <summary>The driver's own arrangement: each dial Small, Medium or Large, packed on the board in order.</summary>
@@ -192,13 +198,13 @@ public sealed class LiveLayout
     /// <summary>The board the own arrangement packs its dials on: 6 cells across, 4 down.</summary>
     public const int BoardCols = 6, BoardRows = 4;
 
-    private static readonly string[] DefaultDials = ["TOIL", "TCO", "IGAAVG", "MAFIGA", "AFTARGET", "VB", "TIA", "IGAKNKAVG"];
+    private static readonly string[] DefaultDials = ["N", "MAP", "AFTARGET", "TCO", "TIA", "PVS", "IGAKNKAVG", "MAFIGA"];
 
     private static readonly string[] DefaultRows =
     [
-        "MAFIGA", "PVS", "TPS", "AFTARGET", "INJDC", "TIAVG", "IGAKNKAVG", "CAMAVIN", "CAMAVEX", "VB", "MAF",
-        "MAP", "TQITQR", "LAM1", "LAM2", "TCOEX", "AMP", "ISAPWMIS", "RONADFAC", "FFBLEND", "TOIL", "TCO",
-        "IGA1", "IGA2", "IGA3", "IGA4", "IGA5", "IGA6", "TIBANK1", "TIBANK2",
+        "LAM1", "LAM2", "TIADFAC1", "TIADFAC2", "TIADADD1", "TIADADD2", "PVS", "TCO", "TIA", "IGAKNKAVG",
+        "MAFIGA", "TPS", "INJDC", "TIAVG", "CAMAVIN", "CAMAVEX", "VB", "MAF", "TQITQR", "TCOEX",
+        "AMP", "ISAPWMIS", "RONADFAC", "FFBLEND", "TOIL", "IGAAVG", "IGA1", "IGA2", "IGA3", "IGA4",
     ];
 
     private readonly Dictionary<string, string> _ids = new();
@@ -514,7 +520,7 @@ public sealed class LiveLayout
     private string Default(string slot)
     {
         var number = slot == Strip ? 0 : int.Parse(slot[1..], CultureInfo.InvariantCulture);
-        var id = slot == Strip ? "TIA"
+        var id = slot == Strip ? "ACTIVEVE"
             : slot[0] == 'd' ? DefaultDials[number - 1]
             : DefaultRows[number - 1];
         return _known.Contains(id) ? id : _known.FirstOrDefault() ?? id;
