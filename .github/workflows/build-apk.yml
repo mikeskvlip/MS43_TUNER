@@ -1,0 +1,28 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build APK
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet workload install android
+          dotnet build src/MS43Logger.Android/MS43Logger.Android.csproj -c Release -p:DebugType=none "-p:AndroidSdkDirectory=$env:ANDROID_HOME" "-p:JavaSdkDirectory=$env:JAVA_HOME_17_X64"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MS43Tuner-apk
+          path: src/MS43Logger.Android/bin/Release/**/*-Signed.apk
+          if-no-files-found: error
