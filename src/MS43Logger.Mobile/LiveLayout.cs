@@ -45,7 +45,7 @@ public static class LiveChannels
         ["CAMAVEX"] = ("VANOS exhaust", new(-125, -75, 10, 5, 1)),
         ["VB"] = ("Battery", new(10, 16, 1, 0.5, 1)),
         ["MAF"] = ("Air mass flow", new(0, 800, 200, 100, 0)),
-        ["MAP"] = ("Manifold pressure", new(0, 120, 20, 10, 0)),
+        ["MAP"] = ("MAP", new(0, 120, 20, 10, 0)),
         ["AMP"] = ("Air pressure", new(80, 110, 10, 5, 1)),
         ["TQITQR"] = ("Torque", new(0, 300, 50, 25, 0)),
         ["LAM1"] = ("Short trim, bank 1", new(-25, 25, 5, 2.5, 1)),
@@ -54,7 +54,7 @@ public static class LiveChannels
         ["TIADFAC2"] = ("Long trim, bank 2", new(-25, 25, 5, 2.5, 1)),
         ["TIADADD1"] = ("Long trim add, bank 1", new(-1, 1, 0.5, 0.25, 2)),
         ["TIADADD2"] = ("Long trim add, bank 2", new(-1, 1, 0.5, 0.25, 2)),
-        ["ACTIVEVE"] = ("Active VE table", new(0, 8, 1, 1, 0)),
+        ["ACTIVEVE"] = ("VE table", new(0, 8, 1, 1, 0)),
         ["VS"] = ("Speed", new(0, 240, 20, 10, 0)),
         ["N"] = ("Engine speed", new(0, 7000, 1000, 500, 0)),
     };
